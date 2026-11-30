@@ -84,14 +84,14 @@
 
   /* Bottom tab bar, two rows */
   .tabbar{position:fixed;z-index:1050;left:12px;right:12px;
-    bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;
-    background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-    border-radius:22px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-  .tabrow{display:flex;gap:4px}
-  .tab{flex:1;min-width:0;border:0;background:transparent;border-radius:999px;padding:9px 6px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tab.on{background:var(--evergreen);color:#fff}
+    bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+  .tabrow{display:flex;gap:8px}
+  .tab{flex:1;min-width:0;border:0;background:rgba(255,255,255,.97);border-radius:14px;padding:11px 6px;font-family:inherit;font-size:14px;
+    font-weight:700;cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 2px 10px rgba(0,0,0,.16);transition:transform .1s}
+  .tab:active{transform:scale(.96)}
   .tab#tabEnt{flex:1.45}
-  @media (max-width:400px){ .tab{font-size:13px;padding:9px 3px} }
+  @media (max-width:400px){ .tab{font-size:13px;padding:11px 3px} }
 
   /* Map pins */
   .pin{position:relative;width:34px;height:34px}
@@ -170,6 +170,14 @@
   .notice summary{cursor:pointer;font-weight:700}
   .notice p{margin:8px 0 0}
   .small{font-size:12px;color:var(--muted)}
+  .tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .tap:active{background:#f3f6f4}
+  .tap .elfname::after{content:" ›";color:var(--muted);font-weight:400}
+  .oneliner{font-size:13px;color:var(--muted);line-height:1.35;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .aboutbiz{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.4;margin-top:8px;color:var(--ink)}
+  .aboutbiz .i{flex:none;width:22px;height:22px;border-radius:50%;background:var(--evergreen);color:#fff;font:italic 700 14px Georgia,serif;
+    display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .promo b.ph{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--evergreen);margin-bottom:2px;white-space:normal}
   .progress{height:10px;border-radius:999px;background:#e6efe8;overflow:hidden;margin-top:8px}
   .progress>div{height:100%;background:linear-gradient(90deg,var(--evergreen),var(--grinchy));transition:width .4s}
   .seg{display:flex;background:#eef3ef;border-radius:999px;padding:3px;margin-top:12px}
@@ -217,6 +225,26 @@
   .facts .ico{font-size:22px;line-height:1.2;flex:none}
   .facts b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
   .infocard.about{background:#eef1f5}
+  /* About screen: clean grouped lists */
+  #infoSheet .welcome-art{height:130px}
+  .hero-title{font-size:28px;line-height:1.15;margin:10px 0 6px;text-align:center;color:var(--ink);letter-spacing:-.01em}
+  .hero-text{font-size:17px;line-height:1.45;text-align:center;margin:0 6px 4px;color:var(--ink)}
+  .group{background:#f3f5f4;border-radius:16px;overflow:hidden;margin-top:16px}
+  .fact{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;font-size:16px;line-height:1.4}
+  .fact + .fact{border-top:1px solid #e3e8e5}
+  .fact b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .licon{flex:none;width:26px;text-align:center;font-size:20px;line-height:1.3}
+  .lrow{display:block;width:100%;border:0;background:none;font:inherit;color:var(--ink);text-decoration:none;text-align:left;padding:0;margin:0;cursor:pointer}
+  .lrow + .lrow{border-top:1px solid #e3e8e5}
+  a.lrow, button.lrow, .lrow > summary{display:flex;align-items:center;gap:12px;padding:14px 16px;font-size:16px;font-weight:600;list-style:none}
+  .lrow > summary::-webkit-details-marker{display:none}
+  .llabel{flex:1;min-width:0}
+  .chev{flex:none;color:#a4ada7;font-size:22px;line-height:1;transition:transform .2s}
+  details.lrow[open] .chev{transform:rotate(90deg)}
+  .lbody{padding:0 16px 14px 54px;font-size:15px;line-height:1.5;color:#33413a}
+  .lbody p{margin:0 0 6px}
+  .lbody ul{margin:0;padding-left:18px}
+  .bigbtn{display:block;width:100%;margin-top:16px;padding:15px;font-size:17px;border-radius:16px}
   .infocard.feedback{background:#fbe9f0}
   .infocard{background:#f4f8f2;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}
   .infocard h3{margin:0 0 4px;font-size:16px}
@@ -509,6 +537,7 @@ function toBusinesses(rows) {
     instagram: head.findIndex(h => h.startsWith("instagram") || h === "insta" || h === "ig"),
     facebook: head.findIndex(h => h.startsWith("facebook") || h === "fb"),
     coords: head.findIndex(h => h.includes("coord") || h.includes("lat")),
+    about: head.findIndex(h => /^(about|info|blurb|tagline)\b/.test(h) || h.includes("description") || /one[ -]?liner/.test(h)),
   };
   if (idx.name < 0) throw new Error('No "Business Name" column found in sheet');
 
@@ -529,6 +558,7 @@ function toBusinesses(rows) {
       kind: "biz",
       id, name,
       address: get(idx.address),
+      about: get(idx.about),
       district: normDistrict(get(idx.district)),
       // A cell can hold several categories separated by commas ("Shopping, Eat / Drink"),
       // which is how a multiple-selection dropdown publishes them
@@ -1172,11 +1202,12 @@ function openSheet(b) {
       <button class="heart" id="fav" aria-label="Save to favorites">${isFav ? "❤️" : "🤍"}</button>
     </div>
     ${b.elf ? '<div class="row"><span class="elfbadge">🧝 Elf Hunt location</span></div>' : ""}
+    ${b.about ? `<div class="aboutbiz"><span class="i" aria-hidden="true">i</span><span>${esc(b.about)}</span></div>` : ""}
     <div class="row">🕒 ${esc(b.hours || "Hours coming soon")}</div>
     ${b.address ? `<a class="addr" href="${mapsUrl(b)}">📍 ${esc(b.address)}</a>` : ""}
     ${linkIcons(b)}
-    ${b.promo ? `<div class="promo">${esc(b.promo)}</div>`
-      : b.hasEvent ? `<div class="promo">✨️ Shop Hop special happening here. Details coming soon.</div>` : ""}
+    ${b.promo ? `<div class="promo"><b class="ph">🎉 Shop Hop special</b>${esc(b.promo)}</div>`
+      : b.hasEvent ? `<div class="promo"><b class="ph">🎉 Shop Hop special</b>Something special is happening here. Details coming soon!</div>` : ""}
     ${elfSection(b)}`;
   $("#closeCard").onclick = closeSheet;
   $("#fav").onclick = () => toggleFav(b);
@@ -1313,7 +1344,7 @@ function renderElfList() {
     return `
       <div class="elfrow">
         <div class="top">
-          <div>
+          <div class="tap" data-open="${b.id}">
             <div class="elfname">${esc(b.name)}</div>
             <div class="cat" style="font-size:12px">${esc(b.category)}</div>
             <div class="row" style="margin-top:4px">
@@ -1321,7 +1352,6 @@ function renderElfList() {
               ${b.turnIn ? '<span class="turnin">Turn-in spot</span>' : ""}
             </div>
           </div>
-          <button class="btn small" data-locate="${b.id}">📍 Locate</button>
         </div>
         <div class="entry">
           <input data-elf="${b.id}" maxlength="40" placeholder="Elf's name" value="${esc(saved)}">
@@ -1361,7 +1391,7 @@ function heartLabel(item) { return getFavs().has(item.id) ? "❤️" : "🤍"; }
 
 function placeRow(p) {
   return `
-    <div class="elfrow">
+    <div class="elfrow${p.lat != null ? ` tap" data-open="${p.id}` : ""}">
       <div class="top">
         <div>
           <div class="elfname">${p.kind === "troll" ? `Stop ${esc(p.num)} · ` : ""}${esc(p.name)}</div>
@@ -1372,7 +1402,6 @@ function placeRow(p) {
           <div class="detail"><a href="${mapsUrl(p)}">🧭 Directions</a></div>
         </div>
         <div class="side">
-          <button class="btn small" data-show="${p.id}">📍 Show on map</button>
           <button class="btn small" data-fav="${p.id}" aria-label="Save to favorites">${heartLabel(p)}</button>
         </div>
       </div>
@@ -1381,7 +1410,7 @@ function placeRow(p) {
 
 function entRow(e) {
   return `
-    <div class="elfrow">
+    <div class="elfrow${e.lat != null ? ` tap" data-open="${e.id}` : ""}">
       <div class="top">
         <div>
           <div class="elfname">${esc(e.name)}</div>
@@ -1392,7 +1421,6 @@ function entRow(e) {
           ${e.address || e.lat != null ? `<div class="detail"><a href="${mapsUrl(e)}">🧭 Directions</a></div>` : ""}
         </div>
         <div class="side">
-          ${e.lat != null ? `<button class="btn small" data-show="${e.id}">📍 Show on map</button>` : ""}
           <button class="btn small" data-fav="${e.id}" aria-label="Save to favorites">${heartLabel(e)}</button>
         </div>
       </div>
@@ -1435,10 +1463,11 @@ function bizRow(b, names, favs) {
   let elfNote = "";
   if (b.elf) elfNote = names[b.id] ? '<span class="found-tag">🧝 ✓ Found</span>' : '<span class="small">🧝 Elf Hunt</span>';
   return `
-    <div class="elfrow">
+    <div class="elfrow tap" data-open="${b.id}">
       <div class="top">
         <div>
           <div class="elfname">${esc(b.name)}</div>
+          ${b.about ? `<div class="oneliner">${esc(b.about)}</div>` : ""}
           <div class="bizmeta">
             <span class="pill" style="background:${c.color};color:${c.text}">${esc(b.district)}</span>
             <span class="cat" style="font-size:12px">${esc(b.category)}</span>
@@ -1449,7 +1478,6 @@ function bizRow(b, names, favs) {
           ${d != null ? `<div class="detail">📍 ${distanceText(d)} away</div>` : ""}
         </div>
         <div class="side">
-          <button class="btn small" data-show="${b.id}">📍 Show on map</button>
           <button class="btn small" data-fav="${b.id}" aria-label="Save to favorites">${favs.has(b.id) ? "❤️" : "🤍"}</button>
         </div>
       </div>
@@ -1543,6 +1571,18 @@ function openBiz() {
 const WELCOME_KEY = "shophop.welcomed.v1";
 
 // "Add to home screen" tip, worded for the phone in hand; hidden once the app is opened from the home screen
+// Home-screen steps for this phone ("" once it's already installed)
+function installSteps() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone) return "";
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const iosSteps = `<b>iPhone:</b> tap the Share button <span aria-hidden="true">⬆️</span>, then <b>Add to Home Screen</b>.`;
+  const androidSteps = `<b>Android:</b> tap the menu <b>⋮</b>, then <b>Add to Home screen</b>.`;
+  return `<p>Save this map to your home screen so it's one tap away on Shop Hop night.</p><p>${ios ? iosSteps : android ? androidSteps : `${iosSteps}<br>${androidSteps}`}</p>`;
+}
+
 function installTip() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (standalone) return "";
@@ -1576,74 +1616,54 @@ function sponsorsHtml() {
 }
 function renderInfo() {
   const turnIn = CONFIG.elf.turnIn.join(" or ");
+  const install = installSteps();
+  const row = (icon, label, body) => `
+      <details class="lrow">
+        <summary><span class="licon">${icon}</span><span class="llabel">${label}</span><span class="chev">›</span></summary>
+        <div class="lbody">${body}</div>
+      </details>`;
+  const link = (icon, label, attrs) => `
+      <a class="lrow" ${attrs}><span class="licon">${icon}</span><span class="llabel">${label}</span><span class="chev">›</span></a>`;
   $("#infoSheet").innerHTML = `
     <button class="xbtn" data-close="info" aria-label="Close">✕</button>
     <div class="grab"></div>
     <img class="welcome-art" src="${esc(CONFIG.welcomeGraphic)}" alt="A stack of wrapped holiday gifts">
-    <div class="welcome-title">Uptown Shop Hop</div>
-    <div class="whatis">
-      <h2>What is Shop Hop?</h2>
-      <p class="big">Uptown's favorite holiday tradition is back for year 29! It's one festive night of shopping local, eating, drinking and celebrating together. 🎄</p>
-      <div class="facts">
-        <div><span class="ico">🗓️</span><div><b>When</b>Thursday, Dec. 3 · 3–9 PM</div></div>
-        <div><span class="ico">📍</span><div><b>Where</b>All four Uptown districts: Eastown, East Fulton, East Hills and Wealthy Street, just east of downtown Grand Rapids</div></div>
-        <div><span class="ico">🛍️</span><div><b>What</b>200+ local shops and restaurants, holiday specials, live entertainment, the free Jolly Trolley and the Elf Hunt</div></div>
-      </div>
-    </div>
-    <div class="btnrow">
-      <button class="btn primary" data-close="info">Start exploring</button>
-      <button class="btn" data-share-app>${ICONS.share} Share the map</button>
+    <h2 class="hero-title">What is Shop Hop?</h2>
+    <p class="hero-text">Uptown's favorite holiday tradition is back for year 29! One festive night of shopping local, eating, drinking and celebrating together. 🎄</p>
+
+    <div class="group">
+      <div class="fact"><span class="licon">🗓️</span><div><b>When</b>Thursday, Dec. 3 · 3–9 PM</div></div>
+      <div class="fact"><span class="licon">📍</span><div><b>Where</b>All four Uptown districts: Eastown, East Fulton, East Hills and Wealthy Street, just east of downtown Grand Rapids</div></div>
+      <div class="fact"><span class="licon">🛍️</span><div><b>What</b>200+ local shops and restaurants, holiday specials, live entertainment, the free Jolly Trolley and the Elf Hunt</div></div>
+      <div class="fact"><span class="licon">✨</span><div><b>Don't miss</b>The Sleighbell Swing at the Fulton Street Market and the Eastown Tree Lighting at Harmony, 8 PM</div></div>
     </div>
 
-    <div class="infocard fulton">
-      <h3>🗓️ Shop Hop night</h3>
-      <p><b>Thursday, Dec. 3 · 3–9 PM</b></p>
-      <p>🛍️ Local shops · 🍽️ Food + drinks · 🎶 Entertainment · 🔔 Sleighbell Swing at the Fulton Street Market · 🎄 Eastown Tree Lighting at Harmony, 8 PM</p>
+    <button class="btn primary bigbtn" data-close="info">Start exploring</button>
+
+    <div class="group links">
+      <button class="lrow" data-share-app><span class="licon">📤</span><span class="llabel">Share the map</span><span class="chev">›</span></button>
+      ${row("📱", "How to use this map", `<ul>
+          <li>Tap any pin for hours, specials and directions.</li>
+          <li>Tap 🤍 to save favorites. They stay on this phone.</li>
+          <li><b>Filters</b> narrows the map by district, category or Elf Hunt.</li>
+          <li>📍 shows where you are (we only ask when you tap it).</li>
+          <li>The buttons at the bottom list every business, entertainment, trolley stop and parking lot. Tap any name to see it on the map.</li>
+          <li>Tap the share button to send this map to friends and family.</li>
+        </ul>`)}
+      ${row("🧝", "Elf Scavenger Hunt", `<p><b>${esc(CONFIG.elf.dates)}</b></p>
+        <p>Real elves are hiding inside businesses all over Uptown, so look closely! Find ${CONFIG.elf.goal}, write their names on your game card and turn it in at ${esc(turnIn)} by Dec. 18 for a chance to win one of five $150 gift cards. Track your finds in the Elf Hunt tab.</p>`)}
+      ${row("🚋", "The Jolly Trolley", `<p>FREE rides looping through all four districts on Shop Hop night.</p>
+        <p><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b></p>`)}
+      ${install ? row("📲", "Add to your home screen", install) : ""}
+      ${row("🏙️", "About Uptown", `<p>Uptown is a collection of four business districts just east of downtown Grand Rapids: Eastown, East Fulton, East Hills and Wealthy Street. It's also home to five neighborhoods: Baxter, East Hills, Eastown, Fulton Heights and Midtown. Uptown GR, Inc. is the nonprofit that brings it all together, connecting businesses, neighbors and partners and putting on events like Shop Hop to keep the district strong, vibrant and local.</p>`)}
     </div>
 
-    <div class="infocard eastown">
-      <h3>📱 How to use this map</h3>
-      <ul>
-        <li>Tap any pin for hours, specials and directions.</li>
-        <li>Tap 🤍 to save favorites. They stay on this phone.</li>
-        <li><b>Filters</b> narrows the map by district, category or Elf Hunt.</li>
-        <li>📍 shows where you are (we only ask when you tap it).</li>
-        <li>Tap the share button to send this map to friends and family.</li>
-        <li>The tabs below list every business, entertainment, trolley stop and parking lot.</li>
-      </ul>
+    <div class="group links">
+      ${link("💬", "Tell us about your Shop Hop", `href="${esc(CONFIG.surveyUrl)}" target="_blank" rel="noopener"`)}
+      ${link("✉️", "Email us", `href="mailto:${esc(CONFIG.contactEmail)}?subject=${encodeURIComponent("Shop Hop question")}"`)}
+      ${link("📰", "Get our newsletter", `href="${esc(CONFIG.newsletterUrl)}" target="_blank" rel="noopener"`)}
     </div>
 
-    <div class="infocard hills">
-      <h3>🧝 Elf Scavenger Hunt</h3>
-      <p><b>${esc(CONFIG.elf.dates)}</b></p>
-      <p>Real elves are hiding inside businesses all over Uptown, so look closely! Find ${CONFIG.elf.goal}, write their names on your game card and turn it in at ${esc(turnIn)} by Dec. 18 for a chance to win one of five $150 gift cards. Track your finds in the Elf Hunt tab.</p>
-    </div>
-
-    <div class="infocard wealthy">
-      <h3>🚋 The Jolly Trolley</h3>
-      <p>FREE rides looping through all four districts on Shop Hop night.</p>
-      <p><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b></p>
-    </div>
-
-    ${installTip()}
-
-    <div class="infocard about">
-      <h3>🏙️ About Uptown</h3>
-      <p>Uptown is a collection of four business districts just east of downtown Grand Rapids: Eastown, East Fulton, East Hills and Wealthy Street. It's also home to five neighborhoods: Baxter, East Hills, Eastown, Fulton Heights and Midtown. Uptown GR, Inc. is the nonprofit that brings it all together, connecting businesses, neighbors and partners and putting on events like Shop Hop to keep the district strong, vibrant and local.</p>
-    </div>
-
-    <div class="infocard feedback">
-      <h3>💬 How was your Shop Hop?</h3>
-      <p>We'd love to hear what you thought, from your favorite stops to what we can do better next year.</p>
-      <div class="btnrow"><a class="btn primary" href="${esc(CONFIG.surveyUrl)}" target="_blank" rel="noopener">Tell us about your Shop Hop</a></div>
-    </div>
-
-
-    <div class="btnrow"><button class="btn primary" data-close="info">Start exploring</button></div>
-    <div class="btnrow">
-      <a class="btn" href="mailto:${esc(CONFIG.contactEmail)}?subject=${encodeURIComponent("Shop Hop question")}">✉️ Email us</a>
-      <a class="btn" href="${esc(CONFIG.newsletterUrl)}" target="_blank" rel="noopener">📰 Get our newsletter</a>
-    </div>
     <div class="social">
       <a href="${esc(CONFIG.social.facebook)}" target="_blank" rel="noopener" aria-label="Uptown GR on Facebook" title="Facebook">
         ${ICONS.facebook}</a>
@@ -1699,30 +1719,11 @@ function renderFavList() {
     const order = { biz: 0, ent: 1, troll: 2, park: 3 };
     return (order[a.kind] - order[b.kind]) || a.name.localeCompare(b.name);
   });
-  const names = getElves();
+  const names = getElves(), favSet = getFavs();
   const rows = list.length ? list.map(item => {
     if (item.kind === "ent") return entRow(item);
     if (item.kind !== "biz") return placeRow(item);
-    const c = colorFor(item.district);
-    let elfNote = "";
-    if (item.elf) elfNote = names[item.id] ? '<span class="found-tag">🧝 ✓ Found</span>' : '<span class="small">🧝 Elf Hunt location</span>';
-    return `
-      <div class="elfrow">
-        <div class="top">
-          <div>
-            <div class="elfname">${esc(item.name)}</div>
-            <div class="cat" style="font-size:12px">${esc(item.category)}</div>
-            <div class="row" style="margin-top:4px">
-              <span class="pill" style="background:${c.color};color:${c.text}">${esc(item.district)}</span>
-              ${elfNote}
-            </div>
-          </div>
-          <div class="side">
-            <button class="btn small" data-show="${item.id}">📍 Show on map</button>
-            <button class="btn small" data-fav="${item.id}" aria-label="Remove from favorites">❤️</button>
-          </div>
-        </div>
-      </div>`;
+    return bizRow(item, names, favSet);
   }).join("") : `<div class="empty">No favorites yet. Tap 🤍 on any shop, entertainment, trolley stop, or parking lot to save it here.</div>`;
 
   $("#favSheet").innerHTML = `
@@ -1773,6 +1774,8 @@ function openFilters() {
    ---------------------------------------------------------- */
 // Elf Hunt tab
 $("#elfSheet").addEventListener("click", e => {
+  const open = !e.target.closest("button, a, input") && e.target.closest("[data-open]");
+  if (open) { const b = byId.get(open.dataset.open); if (b) showOnMap(b); return; }
   const t = e.target.closest("button, a");
   if (!t) return;
   if (t.dataset.view) { elfView.view = t.dataset.view; renderElfList(); return; }
@@ -1800,10 +1803,13 @@ $("#elfSheet").addEventListener("click", e => {
 
 // Favorites, Trolley, and Parking tabs share the same Show on map and heart buttons
 function onListClick(e) {
+  const fav = e.target.closest("[data-fav]");
+  if (fav) { const item = byId.get(fav.dataset.fav); if (item) toggleFav(item); return; }
   const show = e.target.closest("[data-show]");
   if (show) { const item = byId.get(show.dataset.show); if (item) showOnMap(item); return; }
-  const fav = e.target.closest("[data-fav]");
-  if (fav) { const item = byId.get(fav.dataset.fav); if (item) toggleFav(item); }
+  if (e.target.closest("a, button, input, select")) return;   // links like Directions do their own thing
+  const row = e.target.closest("[data-open]");
+  if (row) { const item = byId.get(row.dataset.open); if (item) showOnMap(item); }
 }
 for (const id of ["favSheet", "trollSheet", "parkSheet", "entSheet", "bizSheet"]) $("#" + id).addEventListener("click", onListClick);
 
@@ -2185,7 +2191,7 @@ function liveNoticeHtml() {
   if (!CONFIG.liveTrolleys.url) return "";
   if (!liveActive()) {
     return Date.now() < Date.parse(CONFIG.liveTrolleys.showFrom)
-      ? `<div class="notice">🚋 <b>Live trolley tracking</b> turns on Dec 3 at noon. Watch the trolleys move on the map!</div>`
+      ? `<div class="notice">🚋 <b>Live trolley tracking</b> turns on Dec. 3 at 2:30 PM. Watch the trolleys move on the map!</div>`
       : "";
   }
   const n = live.data.length;
