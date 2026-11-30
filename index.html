@@ -112,6 +112,14 @@
     border-right:7px solid transparent;border-bottom:10px solid var(--c)}
   .lt.stopped .lt-arrow{display:none}
   #map .lt-label{display:block;left:42px;font-size:11px}
+  .stoplist{margin-top:6px;border-top:1px solid #eef2ee}
+  .stoprow{display:flex;align-items:center;gap:10px;width:100%;padding:9px 2px;border:0;border-bottom:1px solid #eef2ee;
+    background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+  .stopnum{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;
+    display:flex;align-items:center;justify-content:center}
+  .stoptext{flex:1;min-width:0;font-size:14px;line-height:1.3}
+  .stoptext .pill{font-size:10px;padding:1px 6px;vertical-align:middle}
+  .stopgo{flex:none;font-size:22px;color:var(--muted)}
   .tr{position:relative;width:32px;height:32px;border-radius:50%;background:#fff;border:4px solid #999;display:flex;align-items:center;justify-content:center;
     font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 
@@ -1921,9 +1929,15 @@ function snapToRoute(lat, lng, line) {
   return bestD <= CONFIG.liveTrolleys.snapFeet * 0.3048 ? best : [lat, lng];
 }
 
+// "Red 3" → "Red Line Trolley 3"
+function trolleyTitle(t) {
+  const num = (t.name.match(/(\d+)\s*$/) || [])[1];
+  return t.line && num ? `${t.line} Line Trolley ${num}` : t.name;
+}
+
 function liveIcon(t) {
   const color = LINE_COLOR[t.line] || "#777";
-  const label = live.test && t.deviceId ? `${t.name} · ${t.deviceId}` : t.name;
+  const label = trolleyTitle(t);
   return L.divIcon({
     className: "", iconSize: [36, 36], iconAnchor: [18, 18],
     html: `<div class="lt ${t.moving ? "" : "stopped"}" style="background:${color};--c:${color}">
@@ -1963,7 +1977,7 @@ function renderLiveTrolleys() {
     const at = snapToRoute(t.lat, t.lng, t.line);
     let m = live.markers.get(key);
     if (!m) {
-      m = L.marker(at, { icon: liveIcon(t), title: t.name, zIndexOffset: 3000 })
+      m = L.marker(at, { icon: liveIcon(t), title: trolleyTitle(t), zIndexOffset: 3000 })
         .on("click", () => openLiveCard(key)).addTo(liveLayer);
       live.markers.set(key, m);
     } else {
@@ -1994,14 +2008,36 @@ function openLiveCard(key) {
     <div class="grab"></div>
     <div class="row"><span class="pill" style="background:${color}">${esc(t.line || "Trolley")} line</span>
       <span class="pill plain">${t.moving ? "On the move" : "Stopped"}</span></div>
-    <div class="namerow"><div class="name">🚋 Jolly Trolley · ${esc(t.name)}</div></div>
+    <div class="namerow"><div class="name">🚋 ${esc(trolleyTitle(t))}</div></div>
     <div class="row">📡 Location updated ${agoText(t.ts)}</div>
     ${live.test ? `<div class="row">🔧 Device ${esc(t.deviceId)} · battery ${esc(t.battery)}% · speed ${esc(t.speed)}</div>` : ""}
+    ${lineStopsHtml(t.line)}
     <div class="notice"><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b></div>`;
   $("#closeCard").onclick = closeSheet;
+  sheet.querySelectorAll("[data-stop]").forEach(btn => btn.onclick = () => {
+    const stop = byId.get(btn.dataset.stop);
+    if (stop) showOnMap(stop);
+  });
   sheet.scrollTop = 0;
   sheet.classList.add("open");
   panAboveCard(m.getLatLng());
+}
+
+// The stops a trolley serves, from the Trolley Stops tab. Tap one to see it on the map.
+function lineStopsHtml(line) {
+  const stops = placesOf("troll").filter(p => p.lineName === line).sort((a, b) => Number(a.num) - Number(b.num));
+  if (!stops.length) return "";
+  const nums = stops.map(p => Number(p.num)).filter(n => isFinite(n));
+  const contiguous = nums.length === stops.length && nums.every((n, i) => !i || n === nums[i - 1] + 1);
+  const range = contiguous && nums.length > 1 ? `${nums[0]}–${nums[nums.length - 1]}` : stops.map(p => p.num).join(", ");
+  return `<div class="row" style="margin-top:12px"><b>Serves stops ${esc(range)}</b></div>
+    <div class="stoplist">${stops.map(p => `
+      <button class="stoprow" data-stop="${esc(p.id)}">
+        <span class="stopnum" style="background:${LINE_COLOR[line] || "#777"}">${esc(p.num)}</span>
+        <span class="stoptext"><b>${esc(p.name)}</b>${p.transfer ? ` <span class="pill plain">Transfer</span>` : ""}
+          ${p.address ? `<br><span class="detail">${esc(p.address)}</span>` : ""}</span>
+        <span class="stopgo">›</span>
+      </button>`).join("")}</div>`;
 }
 
 // Status line at the top of the Trolley tab
