@@ -105,6 +105,13 @@
   .pk.paid{background:var(--paid);color:var(--ink)}
   .ent{position:relative;width:32px;height:32px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
     font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .lt{position:relative;width:36px;height:36px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
+    font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .lt-arrow{position:absolute;inset:-13px;pointer-events:none;transition:transform .8s}
+  .lt-arrow::before{content:"";position:absolute;left:50%;top:0;margin-left:-7px;border-left:7px solid transparent;
+    border-right:7px solid transparent;border-bottom:10px solid var(--c)}
+  .lt.stopped .lt-arrow{display:none}
+  #map .lt-label{display:block;left:42px;font-size:11px}
   .tr{position:relative;width:32px;height:32px;border-radius:50%;background:#fff;border:4px solid #999;display:flex;align-items:center;justify-content:center;
     font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 
@@ -277,6 +284,15 @@ const CONFIG = {
     // the Elf Hunt tab and the info screen. Names must match the Business Name in the sheet.
     turnIn: ["Cocoon Art Space", "Vintage Charm"],
     email: "events@uptowngr.com",
+  },
+  // Live trolleys (6 Optimus GPS units) come through our Cloudflare Worker, which holds the API key.
+  // The Worker only answers during the window below; for testing, open the map with ?trolleytest=<TEST_CODE>.
+  liveTrolleys: {
+    url: "https://shop-hop-trolleys.mermatinger.workers.dev/",
+    showFrom: "2026-12-03T17:00:00Z",   // Dec 3, 12 pm Grand Rapids
+    showUntil: "2026-12-04T03:00:00Z",  // Dec 3, 10 pm
+    pollSeconds: 15,
+    snapFeet: 100,                      // closer than this to its own route line, a trolley snaps onto it
   },
   trolleyLastCall: "Last call for the trolleys is 8:30 PM, and all trolleys return to the Fulton Street Market at 9 PM.",
   contactEmail: "events@uptowngr.com",
@@ -681,6 +697,7 @@ const routeLayer = L.layerGroup().addTo(map);   // faint route lines, under all 
 const parkLayer = L.layerGroup().addTo(map);
 const entLayer = L.layerGroup().addTo(map);
 const trollLayer = L.layerGroup().addTo(map);
+const liveLayer = L.layerGroup().addTo(map);    // live trolleys, on top of everything
 
 function updateLabelMode() {
   document.getElementById("map").classList.toggle("show-labels", map.getZoom() >= CONFIG.labelZoom);
@@ -758,7 +775,7 @@ function updateLabelCollisions() {
    ---------------------------------------------------------- */
 const filterState = {
   district: "All", category: "All", elf: false, events: false, favOnly: false,
-  layers: { park: true, troll: true, routes: true, ent: true },
+  layers: { park: true, troll: true, routes: true, ent: true, live: true },
 };
 let businesses = [];
 let places = [];
@@ -976,6 +993,10 @@ function buildFilters() {
   ly.appendChild(chip(`🚏 Trolley stops (${counts.troll})`, {
     on: filterState.layers.troll,
     onClick: () => setFilter(() => { filterState.layers.troll = !filterState.layers.troll; }, false),
+  }));
+  if (liveActive()) ly.appendChild(chip(`🚋 Live trolleys (${live.data.length})`, {
+    on: filterState.layers.live,
+    onClick: () => { filterState.layers.live = !filterState.layers.live; renderLiveTrolleys(); buildFilters(); },
   }));
   if (routes.length) ly.appendChild(chip(`〰️ Trolley routes`, {
     on: filterState.layers.routes,
@@ -1594,6 +1615,7 @@ function renderTrolleyList() {
     <button class="xbtn" data-close="troll" aria-label="Back to map">✕</button>
     <div class="grab"></div>
     <div class="name">🚋 Trolley Stops</div>
+    ${liveNoticeHtml()}
     <div class="notice"><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b><p>🔄 ${esc(CONFIG.trolleyRoutes)}</p></div>
     <div class="notice">${esc(CONFIG.trolleyInfo)}</div>
     <div class="elflist">${list.length ? list.map(placeRow).join("") : `<div class="empty">Trolley stops will show up here once they're connected.</div>`}</div>`;
@@ -1863,6 +1885,189 @@ navigator.permissions?.query({ name: "geolocation" }).then(status => {
 }).catch(() => {});
 
 /* ----------------------------------------------------------
+   Live trolleys. Positions come from our Cloudflare Worker every
+   15 seconds while the map is on screen, only during the event
+   window (or with ?trolleytest=<code> for testing). Each trolley
+   snaps onto its own route line when it's close to it, and
+   glides between updates.
+   ---------------------------------------------------------- */
+const live = {
+  test: new URLSearchParams(location.search).get("trolleytest") || "",
+  data: [], markers: new Map(), timer: null, lastOk: 0, failed: false,
+};
+const liveWindowOpen = () => {
+  const now = Date.now(), c = CONFIG.liveTrolleys;
+  return now >= Date.parse(c.showFrom) && now < Date.parse(c.showUntil);
+};
+const liveActive = () => !!CONFIG.liveTrolleys.url && (!!live.test || liveWindowOpen());
+
+// Nearest point on this trolley's own route, if it's within snapFeet
+function snapToRoute(lat, lng, line) {
+  const lines = routes.filter(r => r.line === line);
+  if (!lines.length) return [lat, lng];
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;   // meters per degree here
+  let best = null, bestD = Infinity;
+  for (const r of lines) {
+    for (let i = 1; i < r.points.length; i++) {
+      const [aLat, aLng] = r.points[i - 1], [bLat, bLng] = r.points[i];
+      const ax = (aLng - lng) * kx, ay = (aLat - lat) * ky;
+      const bx = (bLng - lng) * kx, by = (bLat - lat) * ky;
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+      const px = ax + t * dx, py = ay + t * dy, d = Math.hypot(px, py);
+      if (d < bestD) { bestD = d; best = [lat + py / ky, lng + px / kx]; }
+    }
+  }
+  return bestD <= CONFIG.liveTrolleys.snapFeet * 0.3048 ? best : [lat, lng];
+}
+
+function liveIcon(t) {
+  const color = LINE_COLOR[t.line] || "#777";
+  const label = live.test && t.deviceId ? `${t.name} · ${t.deviceId}` : t.name;
+  return L.divIcon({
+    className: "", iconSize: [36, 36], iconAnchor: [18, 18],
+    html: `<div class="lt ${t.moving ? "" : "stopped"}" style="background:${color};--c:${color}">
+             <div class="lt-arrow" style="transform:rotate(${t.heading || 0}deg)"></div>🚋
+             <span class="pin-label lt-label" style="color:${color}">${esc(label)}</span>
+           </div>`,
+  });
+}
+
+// Slide a marker to its new spot instead of jumping
+function glide(marker, to, ms = 1200) {
+  const from = marker.getLatLng();
+  if (from.distanceTo(to) > 600) { marker.setLatLng(to); return; }   // big jumps (first fix, GPS reset) snap
+  cancelAnimationFrame(marker._glide);
+  const start = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - start) / ms), e = k * (2 - k);
+    marker.setLatLng([from.lat + (to[0] - from.lat) * e, from.lng + (to[1] - from.lng) * e]);
+    if (k < 1) marker._glide = requestAnimationFrame(step);
+  };
+  marker._glide = requestAnimationFrame(step);
+}
+
+function updateLiveMarker(m, t) {
+  const el = m.getElement()?.querySelector(".lt");
+  if (!el) { m.setIcon(liveIcon(t)); return; }
+  el.classList.toggle("stopped", !t.moving);
+  el.querySelector(".lt-arrow").style.transform = `rotate(${t.heading || 0}deg)`;
+}
+
+function renderLiveTrolleys() {
+  const show = filterState.layers.live && liveActive();
+  const seen = new Set();
+  for (const t of show ? live.data : []) {
+    const key = t.deviceId || t.name;
+    seen.add(key);
+    const at = snapToRoute(t.lat, t.lng, t.line);
+    let m = live.markers.get(key);
+    if (!m) {
+      m = L.marker(at, { icon: liveIcon(t), title: t.name, zIndexOffset: 3000 })
+        .on("click", () => openLiveCard(key)).addTo(liveLayer);
+      live.markers.set(key, m);
+    } else {
+      updateLiveMarker(m, t);
+      glide(m, at);
+    }
+    m._trolley = t;
+  }
+  for (const [key, m] of live.markers) {
+    if (!seen.has(key)) { cancelAnimationFrame(m._glide); m.remove(); live.markers.delete(key); }
+  }
+  if ($("#trollSheet").classList.contains("open")) renderTrolleyList();
+}
+
+function agoText(iso) {
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  return s < 60 ? `${s} sec ago` : `${Math.round(s / 60)} min ago`;
+}
+
+function openLiveCard(key) {
+  const m = live.markers.get(key);
+  if (!m) return;
+  const t = m._trolley, color = LINE_COLOR[t.line] || "#777";
+  currentBusiness = null;
+  const sheet = $("#sheet");
+  sheet.innerHTML = `
+    <button class="xbtn" id="closeCard" aria-label="Close">✕</button>
+    <div class="grab"></div>
+    <div class="row"><span class="pill" style="background:${color}">${esc(t.line || "Trolley")} line</span>
+      <span class="pill plain">${t.moving ? "On the move" : "Stopped"}</span></div>
+    <div class="namerow"><div class="name">🚋 Jolly Trolley · ${esc(t.name)}</div></div>
+    <div class="row">📡 Location updated ${agoText(t.ts)}</div>
+    ${live.test ? `<div class="row">🔧 Device ${esc(t.deviceId)} · battery ${esc(t.battery)}% · speed ${esc(t.speed)}</div>` : ""}
+    <div class="notice"><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b></div>`;
+  $("#closeCard").onclick = closeSheet;
+  sheet.scrollTop = 0;
+  sheet.classList.add("open");
+  panAboveCard(m.getLatLng());
+}
+
+// Status line at the top of the Trolley tab
+function liveNoticeHtml() {
+  if (!CONFIG.liveTrolleys.url) return "";
+  if (!liveActive()) {
+    return Date.now() < Date.parse(CONFIG.liveTrolleys.showFrom)
+      ? `<div class="notice">🚋 <b>Live trolley tracking</b> turns on Dec 3 at noon. Watch the trolleys move on the map!</div>`
+      : "";
+  }
+  const n = live.data.length;
+  const msg = n
+    ? `🚋 <b>${n} ${n === 1 ? "trolley is" : "trolleys are"} live on the map.</b> Positions update every ${CONFIG.liveTrolleys.pollSeconds} seconds.`
+    : live.failed ? "🚋 Live trolley positions aren't loading right now. We'll keep trying."
+    : "🚋 No trolleys are reporting right now. Check back in a few minutes.";
+  return `<div class="notice">${live.test ? "<b>[Test mode]</b> " : ""}${msg}
+    ${n ? `<p><button class="chip on" data-live-fit>Show trolleys on the map</button></p>` : ""}</div>`;
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-live-fit]")) return;
+  goMap();
+  filterState.layers.live = true;
+  renderLiveTrolleys();
+  const pts = [...live.markers.values()].map(m => m.getLatLng());
+  if (pts.length === 1) map.flyTo(pts[0], 16);
+  else if (pts.length) map.flyToBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 16 });
+});
+
+async function pollTrolleys() {
+  clearTimeout(live.timer);
+  const active = liveActive();
+  const wasActive = live.wasActive;
+  live.wasActive = active;
+  if (active && !document.hidden) {
+    try {
+      const u = new URL(CONFIG.liveTrolleys.url);
+      if (live.test) u.searchParams.set("test", live.test);
+      const res = await fetch(u, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      const body = await res.json();
+      live.data = body.live ? body.trolleys : [];
+      live.failed = false;
+      live.lastOk = Date.now();
+      if (live.test && body.error) console.warn("Trolley Worker:", body.error);
+    } catch (err) {
+      console.warn("Live trolleys failed:", err);
+      live.failed = true;
+      if (Date.now() - live.lastOk > 5 * 60 * 1000) live.data = [];   // old positions go after 5 minutes
+    }
+  } else if (!active) {
+    live.data = [];
+  }
+  renderLiveTrolleys();
+  if (active !== wasActive && businesses.length) buildFilters();   // add or remove the layer toggle
+  if (!document.hidden) live.timer = setTimeout(pollTrolleys, active ? CONFIG.liveTrolleys.pollSeconds * 1000 : 60 * 1000);
+}
+
+// Pause while the app is in the background; catch up right away when it comes back
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearTimeout(live.timer);
+  else pollTrolleys();
+});
+if (live.test) toast("🚋 Trolley test mode: live trolleys show any time.");
+
+/* ----------------------------------------------------------
    Startup + periodic refresh from the sheets
    ---------------------------------------------------------- */
 let firstLoad = true;
@@ -1892,9 +2097,10 @@ async function init() {
 // Route lines load once (they don't change during the event), then add their Filters toggle
 // First visit: show the welcome screen
 try { if (!localStorage.getItem(WELCOME_KEY)) openInfo(); } catch (e) {}
-loadRoutes().then(() => { renderRoutes(); if (businesses.length) buildFilters(); });
+loadRoutes().then(() => { renderRoutes(); if (businesses.length) buildFilters(); renderLiveTrolleys(); });
 init();
 setInterval(init, CONFIG.refreshMinutes * 60 * 1000);
+pollTrolleys();
 </script>
 </body>
 </html>
