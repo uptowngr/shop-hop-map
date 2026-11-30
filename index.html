@@ -34,6 +34,14 @@
   .infobtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--evergreen);color:#fff;font-family:Georgia,serif;font-style:italic;
     font-weight:700;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 
+  .infobtn.about{width:auto;padding:0 14px;border-radius:999px;font-family:inherit;font-style:normal;font-size:15px}
+  .sharebtn{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--evergreen);background:#fff;color:var(--evergreen);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .sharebtn svg, .heart.share svg, .btn svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;
+    stroke-linecap:round;stroke-linejoin:round}
+
+  @media (max-width:350px){ .status{display:none} }   /* small phones: room for Share + About */
+
   /* Filter button under the header */
   .filters{position:fixed;z-index:1000;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 82px)}
   .fbtn{height:36px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:0 16px;font-family:inherit;font-size:14px;font-weight:700;
@@ -152,6 +160,7 @@
   .btn.primary{background:var(--evergreen);color:#fff}
   .btn.small{flex:none;padding:10px 12px;font-size:14px}
   .heart{width:46px;height:46px;border-radius:50%;border:0;background:#fff0f6;font-size:22px;cursor:pointer;flex:none}
+  .heart.share{background:#eaf4ec;color:var(--evergreen);display:flex;align-items:center;justify-content:center;padding:0}
   .bounce{animation:bounce .45s}
   @keyframes bounce{0%{transform:scale(1)}35%{transform:scale(1.35)}65%{transform:scale(.9)}100%{transform:scale(1)}}
   @media (prefers-reduced-motion: reduce){.sheet{transition:none}.bounce{animation:none}}
@@ -182,7 +191,7 @@
 
   /* Welcome / info sheet */
   .welcome-art{display:block;height:170px;width:auto;margin:6px auto 2px}
-  .installtip{background:#fff;border:2px dashed var(--grinchy);border-radius:16px;padding:10px 14px;margin:40px 0 8px;font-size:14px;line-height:1.45}
+  .installtip{background:#fff;border:2px dashed var(--grinchy);border-radius:16px;padding:10px 14px;margin:10px 0 0;font-size:14px;line-height:1.45}
   .installtip b{color:var(--evergreen)}
   .sponsors{margin-top:22px;text-align:center}
   .sponsors h3{margin:0 0 4px;font-size:17px}
@@ -201,6 +210,14 @@
   .social svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .welcome-title{font-size:26px;font-weight:700;text-align:center;color:var(--evergreen);text-transform:uppercase;letter-spacing:.04em;line-height:1.1;margin:8px 0 6px}
   .lede{font-size:15px;line-height:1.45;text-align:center;margin:0 4px 6px}
+  .whatis{background:var(--evergreen);color:#fff;border-radius:18px;padding:16px 16px 8px;margin-top:10px}
+  .whatis h2{margin:0 0 6px;font-size:24px;line-height:1.15}
+  .whatis .big{font-size:17px;line-height:1.45;margin:0 0 6px}
+  .facts > div{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.25);font-size:16px;line-height:1.4}
+  .facts .ico{font-size:22px;line-height:1.2;flex:none}
+  .facts b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+  .infocard.about{background:#eef1f5}
+  .infocard.feedback{background:#fbe9f0}
   .infocard{background:#f4f8f2;border-radius:16px;padding:12px 14px;margin-top:10px;font-size:14px;line-height:1.45}
   .infocard h3{margin:0 0 4px;font-size:16px}
   .infocard p{margin:4px 0 0}
@@ -226,7 +243,8 @@
 <div class="header">
   <div class="brand"><img class="brandlogo" src="logo-header.png" alt="Uptown Shop Hop"><small>Thu, Dec 3 · 3–9 PM</small></div>
   <div class="status" id="status">Loading shops…</div>
-  <button class="infobtn" id="infoBtn" aria-label="About Shop Hop and how to use this map">i</button>
+  <button class="sharebtn" id="shareBtn" aria-label="Share this map" title="Share this map"></button>
+  <button class="infobtn about" id="infoBtn" aria-label="About Shop Hop and how to use this map">About</button>
 </div>
 
 <div class="filters">
@@ -304,6 +322,8 @@ const CONFIG = {
   },
   trolleyLastCall: "Last call for the trolleys is 8:30 PM, and all trolleys return to the Fulton Street Market at 9 PM.",
   contactEmail: "events@uptowngr.com",
+  surveyUrl: "https://forms.gle/VfPC4cf5SY1w9S927",
+  shareText: "Uptown Shop Hop is Thursday, Dec. 3, 3–9 PM! 200+ local shops, food, entertainment, the free Jolly Trolley and the Elf Hunt across Eastown, East Fulton, East Hills and Wealthy Street. Here's the map:",
   newsletterUrl: "https://uptowngr.myflodesk.com/pcd9vlak9n",
   welcomeGraphic: "welcome-gifts.png",
   trolleyRoutes: "Our trolley transport includes two routes and 15 total stops. Please note that you can transfer to the other line at stops 10 and 11.",
@@ -455,6 +475,7 @@ const ICONS = {
   facebook: '<svg viewBox="0 0 24 24"><path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V10H6.5v3.5H9V21h3.5v-7.5H15l.5-3.5h-3V7a1 1 0 0 1 1-1H15z" fill="currentColor" stroke="none"/></svg>',
   instagram: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>',
   website: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
 };
 
 // Round link icons for a business card
@@ -1144,6 +1165,7 @@ function openSheet(b) {
     </div>
     <div class="namerow">
       <div class="name">${esc(b.name)}</div>
+      <button class="heart share" id="shareBiz" aria-label="Share ${esc(b.name)}" title="Share">${ICONS.share}</button>
       <button class="heart" id="fav" aria-label="Save to favorites">${isFav ? "❤️" : "🤍"}</button>
     </div>
     ${b.elf ? '<div class="row"><span class="elfbadge">🧝 Elf Hunt location</span></div>' : ""}
@@ -1155,6 +1177,7 @@ function openSheet(b) {
     ${elfSection(b)}`;
   $("#closeCard").onclick = closeSheet;
   $("#fav").onclick = () => toggleFav(b);
+  $("#shareBiz").onclick = () => shareBusiness(b);
   if ($("#saveElf")) $("#saveElf").onclick = () => markElf(b, $("#elfName").value);
   sheet.scrollTop = 0;
   sheet.classList.add("open");
@@ -1553,10 +1576,21 @@ function renderInfo() {
   $("#infoSheet").innerHTML = `
     <button class="xbtn" data-close="info" aria-label="Close">✕</button>
     <div class="grab"></div>
-    ${installTip()}
     <img class="welcome-art" src="${esc(CONFIG.welcomeGraphic)}" alt="A stack of wrapped holiday gifts">
     <div class="welcome-title">Uptown Shop Hop</div>
-    <p class="lede">Uptown's favorite holiday tradition is back for year 29! Spend a festive night shopping local, grabbing a bite and catching live entertainment across all four Uptown districts: Eastown, East Fulton, East Hills and Wealthy Street. 🎄</p>
+    <div class="whatis">
+      <h2>What is Shop Hop?</h2>
+      <p class="big">Uptown's favorite holiday tradition is back for year 29! It's one festive night of shopping local, eating, drinking and celebrating together. 🎄</p>
+      <div class="facts">
+        <div><span class="ico">🗓️</span><div><b>When</b>Thursday, Dec. 3 · 3–9 PM</div></div>
+        <div><span class="ico">📍</span><div><b>Where</b>All four Uptown districts: Eastown, East Fulton, East Hills and Wealthy Street, just east of downtown Grand Rapids</div></div>
+        <div><span class="ico">🛍️</span><div><b>What</b>200+ local shops and restaurants, holiday specials, live entertainment, the free Jolly Trolley and the Elf Hunt</div></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" data-close="info">Start exploring</button>
+      <button class="btn" data-share-app>${ICONS.share} Share the map</button>
+    </div>
 
     <div class="infocard fulton">
       <h3>🗓️ Shop Hop night</h3>
@@ -1571,6 +1605,7 @@ function renderInfo() {
         <li>Tap 🤍 to save favorites. They stay on this phone.</li>
         <li><b>Filters</b> narrows the map by district, category or Elf Hunt.</li>
         <li>📍 shows where you are (we only ask when you tap it).</li>
+        <li>Tap the share button to send this map to friends and family.</li>
         <li>The tabs below list every business, entertainment, trolley stop and parking lot.</li>
       </ul>
     </div>
@@ -1585,6 +1620,19 @@ function renderInfo() {
       <h3>🚋 The Jolly Trolley</h3>
       <p>FREE rides looping through all four districts on Shop Hop night.</p>
       <p><b>⏰️ ${esc(CONFIG.trolleyLastCall)}</b></p>
+    </div>
+
+    ${installTip()}
+
+    <div class="infocard about">
+      <h3>🏙️ About Uptown</h3>
+      <p>Uptown is a collection of four business districts just east of downtown Grand Rapids: Eastown, East Fulton, East Hills and Wealthy Street. It's also home to five neighborhoods: Baxter, East Hills, Eastown, Fulton Heights and Midtown. Uptown GR, Inc. is the nonprofit that brings it all together, connecting businesses, neighbors and partners and putting on events like Shop Hop to keep the district strong, vibrant and local.</p>
+    </div>
+
+    <div class="infocard feedback">
+      <h3>💬 How was your Shop Hop?</h3>
+      <p>We'd love to hear what you thought, from your favorite stops to what we can do better next year.</p>
+      <div class="btnrow"><a class="btn primary" href="${esc(CONFIG.surveyUrl)}" target="_blank" rel="noopener">Tell us about your Shop Hop</a></div>
     </div>
 
 
@@ -1893,6 +1941,42 @@ navigator.permissions?.query({ name: "geolocation" }).then(status => {
 }).catch(() => {});
 
 /* ----------------------------------------------------------
+   Sharing. Phones open their own share menu; computers copy the
+   link. A shared business link (#shop=<id>) opens that business.
+   ---------------------------------------------------------- */
+const shareBase = () => location.origin + location.pathname;   // never shares ?trolleytest
+
+async function shareLink(title, text, url) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); } catch (e) { /* closed the share menu */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast("🔗 Link copied! Paste it in a text, email or post.");
+  } catch (e) {
+    toast(`Share this link: ${url}`, 8000);
+  }
+}
+const shareApp = () => shareLink("Uptown Shop Hop map", CONFIG.shareText, shareBase());
+const shareBusiness = b => shareLink(b.name,
+  `${b.name} is part of Uptown Shop Hop, Thursday, Dec. 3, 3–9 PM! See it on the map:`,
+  `${shareBase()}#shop=${encodeURIComponent(b.id)}`);
+
+$("#shareBtn").innerHTML = ICONS.share;
+$("#shareBtn").onclick = shareApp;
+document.addEventListener("click", e => { if (e.target.closest("[data-share-app]")) shareApp(); });
+
+// Opened from a shared business link? Show that business once the sheet loads.
+const sharedShop = (location.hash.match(/^#shop=(.+)$/) || [])[1];
+function openSharedShop() {
+  if (!sharedShop) return;
+  const b = byId.get(decodeURIComponent(sharedShop));
+  if (b) showOnMap(b);
+  history.replaceState(null, "", location.pathname + location.search);   // don't reopen on refresh
+}
+
+/* ----------------------------------------------------------
    Live trolleys. Positions come from our Cloudflare Worker every
    15 seconds while the map is on screen, only during the event
    window (or with ?trolleytest=<code> for testing). Each trolley
@@ -2127,12 +2211,14 @@ async function init() {
   if ($("#bizSheet").classList.contains("open") && document.activeElement?.id !== "bizSearch") renderBizResults();
   const sp = $("#infoSheet .sponsors");   // sponsor logos become tappable once businesses load
   if (sp) sp.outerHTML = sponsorsHtml();
+  if (firstLoad) openSharedShop();
   firstLoad = false;
 }
 
 // Route lines load once (they don't change during the event), then add their Filters toggle
 // First visit: show the welcome screen
-try { if (!localStorage.getItem(WELCOME_KEY)) openInfo(); } catch (e) {}
+// (Skipped when someone opens a shared business link; they came to see that shop.)
+try { if (!localStorage.getItem(WELCOME_KEY) && !sharedShop) openInfo(); } catch (e) {}
 loadRoutes().then(() => { renderRoutes(); if (businesses.length) buildFilters(); renderLiveTrolleys(); });
 init();
 setInterval(init, CONFIG.refreshMinutes * 60 * 1000);
