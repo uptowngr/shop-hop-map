@@ -30,7 +30,7 @@
   .brand{font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--evergreen);font-size:17px;line-height:1.1}
   .brand small{display:block;color:var(--santa);font-size:12px;letter-spacing:.08em}
   .brandlogo{display:block;height:28px;width:auto;margin-bottom:3px}
-  .status{font-size:12px;color:var(--muted);text-align:right;line-height:1.3;flex:1;min-width:0}
+  .status{font-size:12px;color:var(--muted);text-align:right;line-height:1.3;flex:1;min-width:0;max-height:47px;overflow:hidden}
   .infobtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--evergreen);color:#fff;font-family:Georgia,serif;font-style:italic;
     font-weight:700;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 
@@ -289,6 +289,10 @@ const CONFIG = {
   trolleyCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=0&single=true&output=csv",
   entertainmentCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=1097082024&single=true&output=csv",
   parkingCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=1228700567&single=true&output=csv",
+  // Map background: OpenFreeMap (free, no key, no request limits). MapTiler is only a backup now:
+  // it's used if OpenFreeMap can't load or the phone can't draw it. ?tiles=old forces MapTiler, ?tiles=new forces OpenFreeMap.
+  basemap: "openfreemap",
+  openFreeMapStyle: "https://tiles.openfreemap.org/styles/liberty",
   tiles: "https://api.maptiler.com/maps/streets-v4/256/{z}/{x}/{y}.png?key=FvkmfrRMhQ3DpBY6YwvK",
   attribution: '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap contributors</a>',
   center: [42.9575, -85.6410],
@@ -704,8 +708,7 @@ L.MarkerCluster.prototype._generatePointsCircle = function (count, centerPt) {
   return _circleLayoutOriginal.call(this, count, centerPt);
 };
 
-const map = L.map("map", { zoomControl: false }).setView(CONFIG.center, CONFIG.zoom);
-L.tileLayer(CONFIG.tiles, { tileSize: 256, maxZoom: 19, attribution: CONFIG.attribution }).addTo(map);
+const map = L.map("map", { zoomControl: false, maxZoom: 19 }).setView(CONFIG.center, CONFIG.zoom);   // background added by setupBasemap() at startup
 
 const cluster = L.markerClusterGroup({
   showCoverageOnHover: false,
@@ -1941,6 +1944,59 @@ navigator.permissions?.query({ name: "geolocation" }).then(status => {
 }).catch(() => {});
 
 /* ----------------------------------------------------------
+   Map background. OpenFreeMap's vector map is drawn with MapLibre
+   inside Leaflet. If it doesn't load within 15 seconds (or the
+   phone can't draw it), we quietly switch to the MapTiler tiles.
+   ---------------------------------------------------------- */
+const MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js";
+const MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css";
+const MAPLIBRE_LEAFLET_JS = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js";
+
+function loadAsset(tag, attrs) {
+  return new Promise((resolve, reject) => {
+    const el = Object.assign(document.createElement(tag), attrs);
+    el.onload = resolve;
+    el.onerror = () => reject(new Error("Couldn't load " + (attrs.src || attrs.href)));
+    document.head.appendChild(el);
+  });
+}
+function canDrawVectorMap() {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }
+  catch (e) { return false; }
+}
+let backupTiles = null;
+function useMapTiler() {
+  if (backupTiles) return;
+  backupTiles = L.tileLayer(CONFIG.tiles, { tileSize: 256, maxZoom: 19, attribution: CONFIG.attribution }).addTo(map);
+}
+async function setupBasemap() {
+  const pick = new URLSearchParams(location.search).get("tiles");
+  const mode = pick === "old" ? "maptiler" : pick === "new" ? "openfreemap" : CONFIG.basemap;
+  if (mode !== "openfreemap" || !canDrawVectorMap()) { useMapTiler(); return; }
+  let vector = null, settled = false, timer = null;
+  const fallBack = why => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    console.warn("Map background: switching to MapTiler.", why);
+    if (vector) map.removeLayer(vector);
+    useMapTiler();
+  };
+  timer = setTimeout(() => fallBack("took too long"), 15000);
+  try {
+    await Promise.all([loadAsset("link", { rel: "stylesheet", href: MAPLIBRE_CSS }), loadAsset("script", { src: MAPLIBRE_JS })]);
+    await loadAsset("script", { src: MAPLIBRE_LEAFLET_JS });
+    if (settled) return;
+    vector = L.maplibreGL({ style: CONFIG.openFreeMapStyle }).addTo(map);
+    const ml = vector.getMaplibreMap();
+    ml.once("load", () => { settled = true; clearTimeout(timer); });
+    ml.on("error", e => { if (!settled) fallBack(e && e.error ? e.error.message : e); });   // after it loads, a missing tile is harmless
+  } catch (e) {
+    fallBack(e.message);
+  }
+}
+
+/* ----------------------------------------------------------
    Sharing. Phones open their own share menu; computers copy the
    link. A shared business link (#shop=<id>) opens that business.
    ---------------------------------------------------------- */
@@ -2194,7 +2250,7 @@ let firstLoad = true;
 async function init() {
   const [{ list, source }, placeList] = await Promise.all([loadBusinesses(), loadPlaces()]);
   if (source === "none") {
-    $("#status").textContent = "Couldn't load shops. Check your connection and refresh.";
+    $("#status").textContent = "Couldn't load shops. Refresh to try again.";
     return;
   }
   businesses = list;
@@ -2219,6 +2275,7 @@ async function init() {
 // First visit: show the welcome screen
 // (Skipped when someone opens a shared business link; they came to see that shop.)
 try { if (!localStorage.getItem(WELCOME_KEY) && !sharedShop) openInfo(); } catch (e) {}
+setupBasemap();
 loadRoutes().then(() => { renderRoutes(); if (businesses.length) buildFilters(); renderLiveTrolleys(); });
 init();
 setInterval(init, CONFIG.refreshMinutes * 60 * 1000);
