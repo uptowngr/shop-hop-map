@@ -1340,6 +1340,7 @@ function renderElfList() {
     return `<button class="chip ${on ? "on" : ""}" data-district-filter="${d}" style="${style}">${d === "All" ? "All districts" : esc(d)}</button>`;
   }).join("");
 
+  const favs = getFavs();
   const rows = list.length ? list.map(b => {
     const c = colorFor(b.district);
     const saved = names[b.id] || "";
@@ -1353,6 +1354,9 @@ function renderElfList() {
               <span class="pill" style="background:${c.color};color:${c.text}">${esc(b.district)}</span>
               ${b.turnIn ? '<span class="turnin">Turn-in spot</span>' : ""}
             </div>
+          </div>
+          <div class="side">
+            <button class="btn small" data-fav="${b.id}" aria-label="Save to favorites">${favs.has(b.id) ? "❤️" : "🤍"}</button>
           </div>
         </div>
         <div class="entry">
@@ -1779,6 +1783,16 @@ function openFilters() {
 $("#elfSheet").addEventListener("click", e => {
   const open = !e.target.closest("button, a, input") && e.target.closest("[data-open]");
   if (open) { const b = byId.get(open.dataset.open); if (b) showOnMap(b); return; }
+  const fav = e.target.closest("[data-fav]");
+  if (fav) {
+    const item = byId.get(fav.dataset.fav);
+    if (item) {
+      toggleFav(item);
+      fav.textContent = heartLabel(item);
+      fav.classList.remove("bounce"); void fav.offsetWidth; fav.classList.add("bounce");
+    }
+    return;
+  }
   const t = e.target.closest("button, a");
   if (!t) return;
   if (t.dataset.view) { elfView.view = t.dataset.view; renderElfList(); return; }
