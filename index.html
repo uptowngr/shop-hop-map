@@ -364,10 +364,10 @@ const CONFIG = {
     snapFeet: 100,                      // closer than this to its own route line, a trolley snaps onto it
   },
   // Transfer crosswalk: a bold note on these stops' cards and list rows, plus a marker on the map.
-  // Spot is Cherry St at Warren Ave (from the route line + 233 Warren Ave SE); nudge lat/lng if it's off.
+  // Spot is the marked crossing on Cherry just west of Warren (moved ~11 m east on Dec 3 from Mitch's screenshot).
   crosswalk: {
     stops: ["10", "11"],
-    lat: 42.95955, lng: -85.6458,
+    lat: 42.95955, lng: -85.64567,
     name: "Cherry & Warren crosswalk",
     note: "To transfer to the other line, please use the crosswalk at Cherry & Warren.",
   },
@@ -1008,7 +1008,7 @@ function renderLayers() {
     if (cw && !filterState.favOnly) {
       L.marker([cw.lat, cw.lng], {
         icon: L.divIcon({ className: "", html: '<div class="xwalk"><span class="zebra"></span><span class="xw-text">Transfer crosswalk</span></div>', iconSize: [0, 0] }),
-        title: cw.name, zIndexOffset: 1100,
+        title: cw.name, zIndexOffset: 500,   // under the trolley stops (1000), over the shop pins
       }).on("click", openCrosswalkCard).addTo(trollLayer);
     }
   }
