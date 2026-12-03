@@ -161,8 +161,8 @@
   .xwalk{position:relative;width:26px;height:26px;transform:translate(-50%,-50%);cursor:pointer}
   .xwalk .zebra{position:absolute;inset:0;border-radius:7px;border:3px solid var(--sunshine);box-shadow:0 0 0 2px var(--ink),0 2px 6px rgba(0,0,0,.4);
     background:repeating-linear-gradient(90deg,var(--ink) 0 3px,#fff 3px 6px)}
-  .xwalk .xw-text{display:none;position:absolute;top:32px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--sunshine);color:var(--ink);
-    border:2px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .xwalk .xw-text{display:none;position:absolute;left:34px;top:50%;transform:translateY(-50%);white-space:nowrap;
+    background:rgba(255,255,255,.8);border-radius:8px;padding:2px 6px;font-size:12px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.2);color:var(--ink)}
   #map.show-labels .xwalk .xw-text{display:block}
   .promo{background:#f4f8f2;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;margin-top:10px;white-space:pre-line}
   .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:stretch}
@@ -856,7 +856,7 @@ function updateLabelCollisions() {
    ---------------------------------------------------------- */
 const filterState = {
   district: "All", category: "All", elf: false, events: false, favOnly: false,
-  layers: { park: true, troll: true, routes: true, ent: true, live: true },
+  layers: { biz: true, park: true, troll: true, routes: true, ent: true, live: true },
 };
 let businesses = [];
 let places = [];
@@ -896,6 +896,7 @@ function applyFilters(fit) {
     markers.push(m);
   }
   cluster.addLayers(markers);
+  syncBizLayer();
   renderLayers();
   if (fit && markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.15));
   updateStatus(shown.length, unplaced);
@@ -1013,7 +1014,15 @@ function renderLayers() {
   }
 }
 
+// Businesses layer on/off (Filters → Map layers). Off = the whole cluster group leaves the map.
+function syncBizLayer() {
+  const on = filterState.layers.biz;
+  if (on && !map.hasLayer(cluster)) map.addLayer(cluster);
+  if (!on && map.hasLayer(cluster)) map.removeLayer(cluster);
+}
+
 function updateStatus(shownCount, unplaced) {
+  if (!filterState.layers.biz) { $("#status").textContent = "Shops hidden"; return; }
   const total = businesses.length;
   const shownText = shownCount === total ? `${total} shops` : `${shownCount} of ${total} shops`;
   const missingNote = unplaced ? ` · ${unplaced} without map spots` : "";
@@ -1104,6 +1113,10 @@ function buildFilters() {
 
   // Layers are on/off and don't count as filters
   const ly = $("#fLayers");
+  ly.appendChild(chip(`🛍️ Businesses (${businesses.length})`, {
+    on: filterState.layers.biz,
+    onClick: () => setFilter(() => { filterState.layers.biz = !filterState.layers.biz; }, false),
+  }));
   ly.appendChild(chip(`🎭 Entertainment (${counts.ent})`, {
     on: filterState.layers.ent,
     onClick: () => setFilter(() => { filterState.layers.ent = !filterState.layers.ent; }, false),
@@ -1183,6 +1196,11 @@ function goMap() {
 // Fly to any item and open its card (used by Show on map, Locate, and Favorites)
 function showOnMap(item) {
   goMap();
+  if (item.kind === "biz" && !filterState.layers.biz) {
+    filterState.layers.biz = true;
+    applyFilters(false);
+    toast("Shops are back on the map.");
+  }
   const open = () => (item.kind === "biz" ? openSheet(item) : openPlaceCard(item));
   if (item.lat == null) { open(); return; }
   const marker = item.kind === "biz" ? markerById.get(item.id) : null;
