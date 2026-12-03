@@ -113,6 +113,11 @@
     color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif}
   .pk.free{background:var(--blue)}
   .pk.paid{background:var(--paid);color:var(--ink)}
+  .kiosk{position:relative;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:repeating-linear-gradient(45deg,#d42a2a 0 5px,#fff 5px 10px);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.35)}
+  .kiosk .ki{width:20px;height:20px;border-radius:50%;background:#fff;color:#d42a2a;font:800 15px/20px Georgia,serif;text-align:center}
+  .kchip{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;
+    background:repeating-linear-gradient(45deg,#d42a2a 0 3px,#fff 3px 6px);box-shadow:0 0 0 1px #d42a2a}
   .ent{position:relative;width:32px;height:32px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
     font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
   .lt{position:relative;width:36px;height:36px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
@@ -327,6 +332,8 @@ const CONFIG = {
   // "Trolley Stops" and "Parking" tabs, each published as CSV
   trolleyCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=0&single=true&output=csv",
   entertainmentCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=1097082024&single=true&output=csv",
+  // "North Pole Info Kiosks" tab. Its Location column is an internal placeholder and is never shown.
+  kioskCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=1195466308&single=true&output=csv",
   parkingCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRt0Fie1CF7DBCj77kSxKlNxjfzG0xoLZ-FyWmix1f84PHqTDbIjcq-fFeCqkxtMz_SrlYrOBNW1nkm/pub?gid=1228700567&single=true&output=csv",
   // Map background: OpenFreeMap (free, no key, no request limits). MapTiler is only a backup now:
   // it's used if OpenFreeMap can't load or the phone can't draw it. ?tiles=old forces MapTiler, ?tiles=new forces OpenFreeMap.
@@ -678,6 +685,29 @@ function toEntertainment(rows) {
   return out;
 }
 
+// North Pole Info Kiosks tab: Address, District, coordinates. Rows without coordinates are skipped.
+function toKiosks(rows) {
+  const head = normHeaders(rows);
+  const find = pred => head.findIndex(pred);
+  const idx = {
+    district: find(h => h === "district"),
+    address: find(h => h === "address"),
+    coords: find(h => h.includes("coord") || h.includes("lat") || h.includes("long")),
+  };
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const get = i => (i >= 0 && r[i] != null ? r[i].trim() : "");
+    const ll = parseCoords(get(idx.coords));
+    if (!ll) continue;
+    out.push({
+      kind: "kiosk", id: "k-" + slug(ll.map(n => n.toFixed(5)).join(" ")), name: "North Pole Info Kiosk",
+      district: normDistrict(get(idx.district)), address: get(idx.address),
+      lat: ll[0], lng: ll[1],
+    });
+  }
+  return out;
+}
+
 // "6-8pm" → 18, "3:30–5pm" → 15.5; used only to sort the list. Event runs 3–9 pm.
 function startHour(t) {
   const m = String(t).match(/(\d{1,2})(?::(\d{2}))?/);
@@ -714,8 +744,9 @@ async function fetchTab(url, parse = toPlaces) {
 // Each tab loads on its own, so one failing tab doesn't hide the others
 async function loadPlaces() {
   const results = await Promise.allSettled([
-    fetchTab(CONFIG.trolleyCsv), fetchTab(CONFIG.parkingCsv), fetchTab(CONFIG.entertainmentCsv, toEntertainment)]);
-  results.forEach((r, i) => { if (r.status === "rejected") console.warn(["Trolley", "Parking", "Entertainment"][i] + " tab failed:", r.reason); });
+    fetchTab(CONFIG.trolleyCsv), fetchTab(CONFIG.parkingCsv), fetchTab(CONFIG.entertainmentCsv, toEntertainment),
+    fetchTab(CONFIG.kioskCsv, toKiosks)]);
+  results.forEach((r, i) => { if (r.status === "rejected") console.warn(["Trolley", "Parking", "Entertainment", "Kiosk"][i] + " tab failed:", r.reason); });
   if (results.some(r => r.status === "fulfilled")) {
     const list = results.filter(r => r.status === "fulfilled").flatMap(r => r.value);
     try { localStorage.setItem(PLACES_CACHE_KEY, JSON.stringify(list)); } catch (e) {}
@@ -777,6 +808,7 @@ map.addLayer(cluster);
 const routeLayer = L.layerGroup().addTo(map);   // faint route lines, under all pins
 const parkLayer = L.layerGroup().addTo(map);
 const entLayer = L.layerGroup().addTo(map);
+const kioskLayer = L.layerGroup().addTo(map);
 const trollLayer = L.layerGroup().addTo(map);
 const liveLayer = L.layerGroup().addTo(map);    // live trolleys, on top of everything
 
@@ -813,6 +845,13 @@ function entIcon(e) {
   return L.divIcon({
     className: "", iconSize: [32, 32], iconAnchor: [16, 16],
     html: `<div class="ent" style="background:${c.color}">🎭<span class="pin-label">${esc(e.name)}</span></div>`,
+  });
+}
+
+function kioskIcon() {
+  return L.divIcon({
+    className: "", iconSize: [32, 32], iconAnchor: [16, 16],
+    html: `<div class="kiosk"><span class="ki">i</span><span class="pin-label" style="color:#d42a2a">Info Kiosk</span></div>`,
   });
 }
 
@@ -856,7 +895,7 @@ function updateLabelCollisions() {
    ---------------------------------------------------------- */
 const filterState = {
   district: "All", category: "All", elf: false, events: false, favOnly: false,
-  layers: { biz: true, park: true, troll: true, routes: true, ent: true, live: true },
+  layers: { biz: true, kiosk: true, park: true, troll: true, routes: true, ent: true, live: true },
 };
 let businesses = [];
 let places = [];
@@ -981,8 +1020,16 @@ function renderLayers() {
   parkLayer.clearLayers();
   trollLayer.clearLayers();
   entLayer.clearLayers();
+  kioskLayer.clearLayers();
   const favs = getFavs();
   const keep = p => !filterState.favOnly || favs.has(p.id);
+  if (filterState.layers.kiosk) {
+    for (const k of placesOf("kiosk")) {
+      if (!keep(k)) continue;
+      L.marker([k.lat, k.lng], { icon: kioskIcon(), title: k.name, zIndexOffset: 950 })
+        .on("click", () => openPlaceCard(k)).addTo(kioskLayer);
+    }
+  }
   if (filterState.layers.park) {
     for (const p of placesOf("park")) {
       if (p.lat == null || !keep(p)) continue;
@@ -1052,6 +1099,7 @@ function buildFilters() {
     park: placesOf("park").length,
     troll: placesOf("troll").length,
     ent: placesOf("ent").length,
+    kiosk: placesOf("kiosk").length,
   };
 
   const sheet = $("#filterSheet");
@@ -1116,6 +1164,10 @@ function buildFilters() {
   ly.appendChild(chip(`🛍️ Businesses (${businesses.length})`, {
     on: filterState.layers.biz,
     onClick: () => setFilter(() => { filterState.layers.biz = !filterState.layers.biz; }, false),
+  }));
+  if (counts.kiosk) ly.appendChild(chip(`<span class="kchip"></span>Info kiosks (${counts.kiosk})`, {
+    on: filterState.layers.kiosk,
+    onClick: () => setFilter(() => { filterState.layers.kiosk = !filterState.layers.kiosk; }, false),
   }));
   ly.appendChild(chip(`🎭 Entertainment (${counts.ent})`, {
     on: filterState.layers.ent,
@@ -1308,6 +1360,11 @@ function placePills(p) {
   if (p.kind === "ent") {
     const c = colorFor(p.district);
     return `<span class="pill" style="background:${c.color};color:${c.text}">${esc(p.district)}</span><span class="cat">Entertainment</span>`;
+  }
+  if (p.kind === "kiosk") {
+    const c = colorFor(p.district);
+    return (p.district ? `<span class="pill" style="background:${c.color};color:${c.text}">${esc(p.district)}</span>` : "") +
+           `<span class="cat">Info kiosk</span>`;
   }
   if (p.kind === "troll") {
     const color = LINE_COLOR[p.lineName] || "#999";
@@ -1813,7 +1870,7 @@ function renderParkingList() {
 
 function renderFavList() {
   const list = favItems().sort((a, b) => {
-    const order = { biz: 0, ent: 1, troll: 2, park: 3 };
+    const order = { biz: 0, ent: 1, troll: 2, park: 3, kiosk: 4 };
     return (order[a.kind] - order[b.kind]) || a.name.localeCompare(b.name);
   });
   const names = getElves(), favSet = getFavs();
