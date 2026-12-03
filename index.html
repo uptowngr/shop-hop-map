@@ -1405,6 +1405,7 @@ function placeRow(p) {
           ${p.address ? `<div class="detail">${esc(p.address)}</div>` : ""}
           ${p.closest ? `<div class="detail">Closest business: ${esc(p.closest)}</div>` : ""}
           ${p.kind === "troll" && p.spots.length ? `<div class="detail">Parking spots: ${esc(p.spots.join(", "))}</div>` : ""}
+          ${showWalk && p.lat != null ? walkLine(p) : ""}
           <div class="detail"><a href="${mapsUrl(p)}">🧭 Directions</a></div>
         </div>
         <div class="side">
@@ -1424,6 +1425,7 @@ function entRow(e) {
           ${e.time ? `<div class="detail">🕒 ${esc(e.time)}</div>` : ""}
           ${e.location ? `<div class="detail">📌 ${esc(e.location)}</div>` : ""}
           ${e.desc ? `<div class="detail">${esc(e.desc)}</div>` : ""}
+          ${showWalk && e.lat != null ? walkLine(e) : ""}
           ${e.address || e.lat != null ? `<div class="detail"><a href="${mapsUrl(e)}">🧭 Directions</a></div>` : ""}
         </div>
         <div class="side">
@@ -1462,10 +1464,20 @@ function distanceText(m) {
   const mi = m / 1609.34;
   return mi < 0.1 ? `${Math.round(m * 3.281 / 10) * 10} ft` : `${mi.toFixed(1)} mi`;
 }
+// Walking time is an estimate: straight-line distance x 1.3 for street corners,
+// at about 3 mph (80 m a minute). Past 2 miles (e.g. still at home) we show distance only.
+let showWalk = false;   // true while the Favorites list is being drawn
+function walkLine(p) {
+  const m = distanceTo(p);
+  if (m == null) return "";
+  if (m > 2 * 1609.34) return `<div class="detail">📍 ${distanceText(m)} away</div>`;
+  const min = Math.max(1, Math.round(m * 1.3 / 80));
+  const trolley = min > 20 ? " · the trolley may be quicker" : "";
+  return `<div class="detail">🚶 About ${min} min walk · ${distanceText(m)}${trolley}</div>`;
+}
 
 function bizRow(b, names, favs) {
   const c = colorFor(b.district);
-  const d = bizView.sort === "near" ? distanceTo(b) : null;
   let elfNote = "";
   if (b.elf) elfNote = names[b.id] ? '<span class="found-tag">🧝 ✓ Found</span>' : '<span class="small">🧝 Elf Hunt</span>';
   return `
@@ -1481,7 +1493,7 @@ function bizRow(b, names, favs) {
             ${b.hasEvent ? '<span class="small">🎉 Shop Hop special</span>' : ""}
           </div>
           ${b.hours ? `<div class="detail">🕒 ${esc(b.hours)}</div>` : ""}
-          ${d != null ? `<div class="detail">📍 ${distanceText(d)} away</div>` : ""}
+          ${bizView.sort === "near" || showWalk ? walkLine(b) : ""}
         </div>
         <div class="side">
           <button class="btn small" data-fav="${b.id}" aria-label="Save to favorites">${favs.has(b.id) ? "❤️" : "🤍"}</button>
@@ -1727,18 +1739,25 @@ function renderFavList() {
     return (order[a.kind] - order[b.kind]) || a.name.localeCompare(b.name);
   });
   const names = getElves(), favSet = getFavs();
+  showWalk = true;
   const rows = list.length ? list.map(item => {
     if (item.kind === "ent") return entRow(item);
     if (item.kind !== "biz") return placeRow(item);
     return bizRow(item, names, favSet);
   }).join("") : `<div class="empty">No favorites yet. Tap 🤍 on any shop, entertainment, trolley stop, or parking lot to save it here.</div>`;
+  showWalk = false;
+  const walkAsk = list.length && !loc.dot
+    ? `<button class="btn small" id="favWalkBtn" style="margin-top:10px">📍 Show walking times</button>` : "";
 
   $("#favSheet").innerHTML = `
     <button class="xbtn" data-close="fav" aria-label="Back to map">✕</button>
     <div class="grab"></div>
     <div class="name">❤️ Favorites</div>
     <div class="small" style="margin-top:4px">${list.length} saved on this phone</div>
+    ${walkAsk}
     <div class="elflist">${rows}</div>`;
+  const wb = $("#favWalkBtn");
+  if (wb) wb.onclick = () => { wb.textContent = "Finding you…"; wb.disabled = true; requestLocation(false); };
 }
 
 function openFav() {
@@ -1902,6 +1921,9 @@ function onPosition(pos) {
     loc.ring.setLatLng(here).setRadius(accuracy);
   }
   if (firstFix && bizView.sort === "near" && $("#bizSheet").classList.contains("open")) renderBizResults();
+  if (firstFix && $("#favSheet").classList.contains("open")) {   // keep scroll position
+    const sc = $("#favSheet").scrollTop; renderFavList(); $("#favSheet").scrollTop = sc;
+  }
   if (loc.centerNext) {
     loc.centerNext = false;
     if (map.distance(here, CONFIG.center) > CONFIG.nearbyMiles * 1609.34) {
@@ -1914,6 +1936,8 @@ function onPosition(pos) {
 
 function onPositionError(err) {
   $("#locBtn").classList.remove("busy");
+  const wb = $("#favWalkBtn");
+  if (wb) { wb.textContent = "📍 Show walking times"; wb.disabled = false; }
   if (err.code === 1) {            // permission denied
     stopLocation();
     loc.wanted = false;
@@ -2012,7 +2036,15 @@ async function setupBasemap() {
     if (settled) return;
     vector = L.maplibreGL({ style: CONFIG.openFreeMapStyle }).addTo(map);
     const ml = vector.getMaplibreMap();
-    ml.once("load", () => { settled = true; clearTimeout(timer); });
+    // Hide OpenFreeMap's own shop/restaurant/bus-stop labels and icons (OpenStreetMap
+    // data, often out of date). Our pins are the only businesses on the map.
+    const hidePoi = () => {
+      for (const l of ml.getStyle()?.layers || []) {
+        if (l["source-layer"] === "poi" && ml.getLayoutProperty(l.id, "visibility") !== "none") ml.setLayoutProperty(l.id, "visibility", "none");
+      }
+    };
+    ml.on("styledata", hidePoi);
+    ml.once("load", () => { settled = true; clearTimeout(timer); hidePoi(); });
     ml.on("error", e => { if (!settled) fallBack(e && e.error ? e.error.message : e); });   // after it loads, a missing tile is harmless
   } catch (e) {
     fallBack(e.message);
