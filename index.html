@@ -155,6 +155,15 @@
   .addr{display:block;margin-top:6px;font-size:14px;color:var(--ink);text-decoration:underline;text-decoration-color:#b9c7bc;text-underline-offset:3px}
   .elfbadge{background:var(--sunshine);border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px}
   .turnin{display:inline-block;background:var(--santa);color:#fff;border-radius:999px;padding:3px 10px;font-weight:700;font-size:12px}
+  .xwalk-note{background:#fff6cc;border:2px solid var(--sunshine);border-radius:14px;padding:10px 12px;margin-top:10px;font-size:15px;line-height:1.4;color:var(--ink)}
+  .xwalk-note b{font-weight:800}
+  .xwalk-note button{display:block;margin-top:8px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-family:inherit;font-size:14px;font-weight:700;padding:8px 14px;cursor:pointer}
+  .xwalk{position:relative;width:26px;height:26px;transform:translate(-50%,-50%);cursor:pointer}
+  .xwalk .zebra{position:absolute;inset:0;border-radius:7px;border:3px solid var(--sunshine);box-shadow:0 0 0 2px var(--ink),0 2px 6px rgba(0,0,0,.4);
+    background:repeating-linear-gradient(90deg,var(--ink) 0 3px,#fff 3px 6px)}
+  .xwalk .xw-text{display:none;position:absolute;top:32px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--sunshine);color:var(--ink);
+    border:2px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  #map.show-labels .xwalk .xw-text{display:block}
   .promo{background:#f4f8f2;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;margin-top:10px;white-space:pre-line}
   .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:stretch}
   .btn{flex:1 1 auto;min-width:0;border:0;border-radius:14px;padding:12px;font-weight:700;font-size:15px;text-align:center;
@@ -353,6 +362,14 @@ const CONFIG = {
     showUntil: "2026-12-04T03:00:00Z",  // Dec 3, 10 pm
     pollSeconds: 15,
     snapFeet: 100,                      // closer than this to its own route line, a trolley snaps onto it
+  },
+  // Transfer crosswalk: a bold note on these stops' cards and list rows, plus a marker on the map.
+  // Spot is Cherry St at Warren Ave (from the route line + 233 Warren Ave SE); nudge lat/lng if it's off.
+  crosswalk: {
+    stops: ["10", "11"],
+    lat: 42.95955, lng: -85.6458,
+    name: "Cherry & Warren crosswalk",
+    note: "To transfer to the other line, please use the crosswalk at Cherry & Warren.",
   },
   trolleyLastCall: "Last call for the trolleys is 8:30 PM, and all trolleys return to the Fulton Street Market at 9 PM.",
   contactEmail: "events@uptowngr.com",
@@ -923,6 +940,40 @@ function renderRoutes() {
   }
 }
 
+// Transfer crosswalk (CONFIG.crosswalk)
+const isXwalkStop = p => p.kind === "troll" && CONFIG.crosswalk && CONFIG.crosswalk.stops.includes(String(p.num).trim());
+function xwalkNote(p, withButton = true) {
+  if (!isXwalkStop(p)) return "";
+  return `<div class="xwalk-note"><b>🚸 ${esc(CONFIG.crosswalk.note)}</b>${withButton ? `<button type="button" data-xwalk="1">Show the crosswalk</button>` : ""}</div>`;
+}
+function openCrosswalkCard() {
+  const cw = CONFIG.crosswalk;
+  currentBusiness = null;
+  const sheet = $("#sheet");
+  sheet.innerHTML = `
+    <button class="xbtn" id="closeCard" aria-label="Close">✕</button>
+    <div class="grab"></div>
+    <div class="name">🚸 ${esc(cw.name)}</div>
+    <div class="xwalk-note"><b>${esc(cw.note)}</b></div>
+    <div class="row" style="margin-top:10px">Use it when switching between the Red and Green lines at stops ${cw.stops.map(esc).join(" and ")}.</div>`;
+  $("#closeCard").onclick = closeSheet;
+  sheet.scrollTop = 0;
+  sheet.classList.add("open");
+}
+function showCrosswalk() {
+  const cw = CONFIG.crosswalk;
+  goMap();
+  openCrosswalkCard();
+  panAboveCard([cw.lat, cw.lng], Math.max(map.getZoom(), 18));
+  highlight([cw.lat, cw.lng]);
+}
+// "Show the crosswalk" buttons, wherever they are (cards and lists)
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-xwalk]")) return;
+  e.stopPropagation(); e.preventDefault();
+  showCrosswalk();
+}, true);
+
 // Parking and trolley pins, respecting the layer toggles and the Favorites filter
 function renderLayers() {
   renderRoutes();
@@ -951,6 +1002,13 @@ function renderLayers() {
       if (t.lat == null || !keep(t)) continue;
       L.marker([t.lat, t.lng], { icon: trollIcon(t), title: `Stop ${t.num}: ${t.name}`, zIndexOffset: 1000 })
         .on("click", () => openPlaceCard(t)).addTo(trollLayer);
+    }
+    const cw = CONFIG.crosswalk;
+    if (cw && !filterState.favOnly) {
+      L.marker([cw.lat, cw.lng], {
+        icon: L.divIcon({ className: "", html: '<div class="xwalk"><span class="zebra"></span><span class="xw-text">Transfer crosswalk</span></div>', iconSize: [0, 0] }),
+        title: cw.name, zIndexOffset: 1100,
+      }).on("click", openCrosswalkCard).addTo(trollLayer);
     }
   }
 }
@@ -1255,6 +1313,7 @@ function openPlaceCard(p) {
       <div class="name">${p.kind === "troll" ? `Stop ${esc(p.num)} · ` : ""}${esc(p.name)}</div>
       <button class="heart" id="fav" aria-label="Save to favorites">${isFav ? "❤️" : "🤍"}</button>
     </div>
+    ${xwalkNote(p)}
     ${p.kind === "troll" && p.freePark ? `<div class="row"><span class="pill" style="background:var(--blue)">Free parking near this stop</span></div>` : ""}
     ${p.kind === "ent" && p.time ? `<div class="row">🕒 ${esc(p.time)}</div>` : ""}
     ${p.kind === "ent" && p.location ? `<div class="row">📌 ${esc(p.location)}</div>` : ""}
@@ -1402,6 +1461,7 @@ function placeRow(p) {
         <div>
           <div class="elfname">${p.kind === "troll" ? `Stop ${esc(p.num)} · ` : ""}${esc(p.name)}</div>
           <div class="row" style="margin-top:4px">${placePills(p)}${p.kind === "troll" && p.freePark ? `<span class="pill" style="background:var(--blue)">Free parking</span>` : ""}</div>
+          ${xwalkNote(p)}
           ${p.address ? `<div class="detail">${esc(p.address)}</div>` : ""}
           ${p.closest ? `<div class="detail">Closest business: ${esc(p.closest)}</div>` : ""}
           ${p.kind === "troll" && p.spots.length ? `<div class="detail">Parking spots: ${esc(p.spots.join(", "))}</div>` : ""}
